@@ -40,10 +40,15 @@ try {
     await page.getByRole("textbox", { name: "Message input" }).waitFor({ timeout: 30000 });
     assert.equal(await page.evaluate(() => typeof window.require + ":" + typeof window.process), "undefined:undefined");
     const actual = await app.evaluate(({ app }) => ({
-      userData: app.getPath("userData"), agent: process.env.PI_CODING_AGENT_DIR,
+      userData: app.getPath("userData"), agent: process.env.PI_CODING_AGENT_DIR, name: app.getName(),
     }));
     assert.equal(await realpath(actual.userData), await realpath(userData));
     assert.equal(await realpath(actual.agent), await realpath(override ?? join(userData, "pi-agent")));
+    await page.waitForFunction(name => document.title === name && document.querySelector(".pi-desktop-title")?.textContent === name, actual.name);
+    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), actual.name);
+    const logo = await stat("src/renderer/branding/logo.png").then(info => info.isFile(), error => { if (error.code === "ENOENT") return false; throw error; });
+    if (logo) await page.waitForFunction(() => document.querySelector(".pi-desktop-logo")?.naturalWidth > 0);
+    else assert.equal(await page.locator(".pi-desktop-logo").count(), 0);
     return page;
   };
   const page = await launch(data);
@@ -73,6 +78,17 @@ try {
       await page.locator('[data-slot="model-selector-item"]').filter({ hasText: model }).waitFor({ timeout: 30000 });
     }
   }
+  // Reuse the native menu/dialog, without real credentials or inference.
+  if (expectedModels.length) await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("button", { name: "Manage API keys", exact: true }).count(), 0);
+  await app.evaluate(({ Menu, BrowserWindow }) => {
+    const file = Menu.getApplicationMenu().items.find(item => item.label === "File");
+    const action = file.submenu.items.find(item => item.label === "Manage API keys…");
+    action.click(action, BrowserWindow.getFocusedWindow(), {});
+  });
+  const authDialog = page.getByRole("dialog", { name: "Manage API keys" });
+  await authDialog.getByLabel("Provider", { exact: true }).waitFor();
+  await authDialog.getByRole("button", { name: "Close", exact: true }).click();
   await app.close(); app = undefined;
   const settings = { ...(defaults["settings.json"] ?? {}), defaultThinkingLevel: "low" };
   await writeFile(join(agent, "settings.json"), JSON.stringify(settings));
