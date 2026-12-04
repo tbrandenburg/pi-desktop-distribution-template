@@ -1,36 +1,34 @@
 # Pi Desktop Distribution Template
 
-Build a customized Windows portable executable from a pinned, unmodified upstream [Pi Desktop](https://github.com/tbrandenburg/pi-desktop) release. No application fork or copied renderer.
+Build your own Pi Desktop distribution from a pinned [Pi Desktop](https://github.com/tbrandenburg/pi-desktop) release. No application fork or duplicated renderer.
 
-## Quick start
+## Layout
 
-1. Use **Use this template** to create your own repository.
-2. Edit `distribution.json` (unique product name, app ID and profile ID) and `profile/models.json` / `profile/settings.json`.
-3. Run **Actions → Windows distribution → Run workflow** and download the Windows portable artifact.
-4. For a release, push your own version tag starting with `v`. The workflow builds and creates a draft GitHub release containing the EXE; manually smoke-test the portable executable before publishing the draft.
+```text
+extensions/            Native Pi extensions (develop here)
+  example-provider.ts  Example provider via registerProvider
+models.json            Native Pi provider/model configuration
+settings.json          Native Pi defaults
+branding/              Optional icon.png and icon.icns
+distribution.json      Product name, app ID, profile ID
+build/                 Small packaging/first-run/smoke-test glue
+.github/workflows/     Cross-platform build and release
+```
 
-The included example uses Ollama on `http://127.0.0.1:11434/v1`. Install/start Ollama and pull `qwen2.5:7b` to actually chat; the dummy `ollama` key is not a secret. The build does not require Ollama or make inference requests.
+One repository is one distribution. Use **Use this template** to make a new distribution. Change the product identity, edit the native Pi configuration, and add or remove extensions as needed. No separate plugin SDK, flavor framework or app code. The example shows two alternative ways to register the same local Ollama model (configuration and extension); keep whichever fits your distribution. The extension folder is for trusted self-contained native Pi extensions; external package dependencies are not automatically installed.
 
-## Customization
+## Develop
 
-- **Provider:** use Pi's native [models.json configuration](https://docs.pi.dev/latest/models) for OpenAI-compatible endpoints and supported protocols.
-- **Defaults:** edit `profile/settings.json`.
-- **Native extension:** add trusted, self-contained Pi extension files to `profile/extensions/`. Extensions execute with the user's OS permissions; review them before distributing. External extension package dependencies are not automatically installed by this template.
-- **Branding:** optionally add `branding/icon.png` (Windows icon). Product name and artifact name come from the distribution identity; the stock app's internal UI remains Pi Desktop.
-- **Authentication:** never commit credentials, bundle auth.json or embed API keys. For authenticated endpoints use a Pi-supported environment reference or a native provider extension, and provision user credentials separately. Configuration is not an enforcement mechanism.
+Develop extensions with the normal Pi extension workflow, in a dedicated writable Pi agent directory. Copy `models.json`, `settings.json` and `extensions/` there and set `PI_CODING_AGENT_DIR` before launching Pi or the original Pi Desktop. Restart after changes. Never use your source checkout as the live writable profile or commit generated credentials/sessions. For the sample, start Ollama and pull `qwen2.5:7b`; the dummy `ollama` key is not a secret.
 
-## How it works
+## Build and release
 
-The workflow checks out the released upstream v0.13.2 commit, installs its locked dependencies and applies a small distribution-only startup import plus Electron packaging overlay in the disposable checkout. Upstream source and repository are not changed. The bootstrap copies missing models, settings and extension resources into a writable profile at `%APPDATA%/<profileId>/pi-agent` before Pi initializes; an explicit `PI_CODING_AGENT_DIR` overrides that path. Use a dedicated profile, not your personal Pi profile.
+Run **Actions → Build distribution → Run workflow** to get Windows x64 portable EXE, Linux x64 AppImage and macOS universal DMG/ZIP artifacts. Push your own version tag starting with `v` to build all three and create a draft release. Manually launch the final distributables and test actual provider authentication/inference before publishing. CI launches the real unpacked app on each host and checks profile initialization, sample provider discovery and preservation across restart. macOS smoke uses the native runner architecture before building the universal distributable. Packages are unsigned/unnotarized by default; arrange signing as appropriate.
 
-Existing files are never overwritten. Bundled updates seed missing files only; updating an existing profile is an explicit administrator/user operation. Choose a unique profile ID per distribution. The template is not an enterprise policy or sandbox.
+## Why build glue?
 
-## Verification and releases
+The app bundle is read-only at runtime, but Pi needs a writable agent directory for settings, credentials and sessions. The build workflow checks out the released upstream v0.13.2 commit and applies a small startup import and packaging overlay only in the disposable checkout. At launch the bootstrap copies missing native resources into a dedicated profile under the platform's Electron appData directory (Windows AppData, Linux config directory, macOS Application Support), in `<profileId>/pi-agent`. An explicit `PI_CODING_AGENT_DIR` overrides it. Use a separate profile.
 
-CI checks types, audits production dependencies, builds, launches the real unpacked Windows application and verifies profile seeding, sample model discovery and preservation across restart. It then builds the portable EXE. The outer portable launcher is not exercised by this automated test; manually launch it and test real provider authentication/inference before publishing. Custom authenticated providers and extensions need their own acceptance checks. Builds are unsigned by default; organizations should arrange Windows code signing as appropriate.
+Existing files are not overwritten. Updates seed missing files only; updating existing resources is a user/admin action. Never commit or embed API keys, auth.json or shared tokens. Configuration is not provider-policy enforcement or a sandbox. Extensions execute with OS permissions; review them.
 
-Update the immutable upstream commit in the workflow deliberately and review the small overlay if upstream startup or packaging changes. No separate agent/runtime, authentication store or UI implementation.
-
-## License
-
-Pi Desktop is MIT-licensed. Its license and upstream UI notices are preserved in distributions; review the licenses of added extensions and branding.
+Update the immutable upstream commit in the workflow when needed; review the small overlay if startup or packaging changes. Pi Desktop is MIT-licensed; preserve its license and the upstream UI notices, and review added extension/branding licenses.

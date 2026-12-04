@@ -1,4 +1,4 @@
-name: Windows distribution
+name: Build distribution
 on:
   pull_request:
   push:
@@ -8,8 +8,34 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: windows-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            unpack: --win dir --x64
+            package: --win portable --x64
+            smoke: node scripts/distribution-smoke.mjs
+            artifacts: upstream/release/*portable.exe
+          - os: ubuntu-latest
+            platform: linux
+            unpack: --linux dir --x64
+            package: --linux AppImage --x64
+            smoke: xvfb-run -a node scripts/distribution-smoke.mjs
+            artifacts: upstream/release/*.AppImage
+          - os: macos-latest
+            platform: macos
+            unpack: --mac dir
+            package: --mac dmg zip --universal
+            smoke: node scripts/distribution-smoke.mjs
+            artifacts: |
+              upstream/release/*.dmg
+              upstream/release/*.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,23 +54,25 @@ jobs:
           cache-dependency-path: upstream/package-lock.json
       - run: npm ci
         working-directory: upstream
-      - run: node scripts/prepare.mjs upstream
+      - run: node build/prepare.mjs upstream
       - run: npm run check
         working-directory: upstream
       - run: npm audit --audit-level=high --omit=dev
         working-directory: upstream
       - run: npm run build
         working-directory: upstream
-      - run: npx electron-builder --win dir --x64 --publish never
+      - run: npx electron-builder ${{ matrix.unpack }} --publish never
         working-directory: upstream
-      - run: node scripts/distribution-smoke.mjs
+      - if: matrix.platform == 'linux'
+        run: command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb xauth; }
+      - run: ${{ matrix.smoke }}
         working-directory: upstream
-      - run: npx electron-builder --win portable --x64 --publish never
+      - run: npx electron-builder ${{ matrix.package }} --publish never
         working-directory: upstream
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-portable
-          path: upstream/release/*portable.exe
+          name: distribution-${{ matrix.platform }}
+          path: ${{ matrix.artifacts }}
           if-no-files-found: error
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -55,8 +83,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: windows-portable
+          pattern: distribution-*
+          merge-multiple: true
           path: release
-      - run: gh release create "$GITHUB_REF_NAME" release/*.exe --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft
+      - run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.AppImage release/*.dmg release/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft
         env:
           GH_TOKEN: ${{ github.token }}
