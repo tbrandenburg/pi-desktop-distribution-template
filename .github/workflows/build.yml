@@ -43,9 +43,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tbrandenburg/pi-desktop
-          # Merged bundled-resource support: pi-desktop PR #319.
-          # Re-pin to the released commit once available.
-          ref: f135bf8c432cec0b9d537e7da6b336b892a13be2
+          # Pi Desktop v0.13.3 — immutable released commit.
+          ref: 4b70eb2ea96e26e6d4d2a42dff4548170aaf712d
           path: upstream
           persist-credentials: false
       - uses: actions/setup-node@v7
