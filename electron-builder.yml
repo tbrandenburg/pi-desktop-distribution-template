@@ -1,0 +1,19 @@
+# In the disposable upstream checkout, this is distribution-builder.yml.
+# Inherit upstream packaging, including platform targets and native modules.
+extends: ./electron-builder.yml
+appId: dev.pi.desktop.example
+productName: Pi Desktop Example
+extraMetadata:
+  productName: Pi Desktop Example
+  desktopName: dev.pi.desktop.example
+
+extraResources:
+  # The upstream configuration already includes the assistant-ui license.
+  - from: pi-profile
+    to: pi-profile
+
+# Stable internal binary names for the packaged smoke test.
+win:
+  executableName: pi-desktop-distribution
+linux:
+  executableName: pi-desktop-distribution

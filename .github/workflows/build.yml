@@ -1,0 +1,104 @@
+name: Build distribution
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            unpack: --win dir --x64
+            package: --win portable --x64
+            smoke: node scripts/distribution-smoke.mjs
+            artifacts: upstream/release/*portable.exe
+          - os: ubuntu-latest
+            platform: linux
+            unpack: --linux dir --x64
+            package: --linux AppImage --x64
+            smoke: xvfb-run -a node scripts/distribution-smoke.mjs
+            artifacts: upstream/release/*.AppImage
+          - os: macos-latest
+            platform: macos
+            unpack: --mac dir
+            package: --mac dmg zip --universal
+            smoke: node scripts/distribution-smoke.mjs
+            artifacts: |
+              upstream/release/*.dmg
+              upstream/release/*.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: tbrandenburg/pi-desktop
+          # Pi Desktop v0.13.3 — immutable released commit.
+          ref: 4b70eb2ea96e26e6d4d2a42dff4548170aaf712d
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: upstream/.nvmrc
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+      - run: npm ci
+        working-directory: upstream
+      - name: Stage native resources and packaging configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upstream/pi-profile
+          for file in models.json settings.json; do
+            if [ -f "$file" ]; then cp "$file" upstream/pi-profile/; fi
+          done
+          if [ -d extensions ]; then cp -R extensions upstream/pi-profile/; fi
+          for icon in icon.png icon.icns; do
+            if [ -f "branding/$icon" ]; then cp "branding/$icon" upstream/assets/; fi
+          done
+          cp electron-builder.yml upstream/distribution-builder.yml
+          cp tests/smoke.mjs upstream/scripts/distribution-smoke.mjs
+      - run: npm run check
+        working-directory: upstream
+      - run: npm audit --audit-level=high --omit=dev
+        working-directory: upstream
+      - run: npm run build
+        working-directory: upstream
+      - run: npx electron-builder --config distribution-builder.yml ${{ matrix.unpack }} --publish never
+        working-directory: upstream
+      - if: matrix.platform == 'linux'
+        run: command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb xauth; }
+      - run: ${{ matrix.smoke }}
+        working-directory: upstream
+      - run: npx electron-builder --config distribution-builder.yml ${{ matrix.package }} --publish never
+        working-directory: upstream
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distribution-${{ matrix.platform }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: distribution-*
+          merge-multiple: true
+          path: release
+      - run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.AppImage release/*.dmg release/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}
