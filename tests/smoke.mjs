@@ -47,6 +47,9 @@ try {
     return page;
   };
   const page = await launch(data);
+  const resources = await app.evaluate(() => process.resourcesPath);
+  assert.equal(await readFile(join(resources, "licenses", "assistant-ui-LICENSE"), "utf8"),
+    await readFile("src/renderer/upstream/LICENSE", "utf8"), "Inherited assistant-ui license must be packaged");
   const defaults = {};
   for (const name of ["models.json", "settings.json"]) {
     const expected = await readOptional(join("pi-profile", name));

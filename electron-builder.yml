@@ -8,9 +8,7 @@ extraMetadata:
   desktopName: dev.pi.desktop.example
 
 extraResources:
-  # Retain upstream attribution if the inherited list is replaced.
-  - from: src/renderer/upstream/LICENSE
-    to: licenses/assistant-ui-LICENSE
+  # The upstream configuration already includes the assistant-ui license.
   - from: pi-profile
     to: pi-profile
 
