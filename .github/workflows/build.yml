@@ -45,7 +45,7 @@ jobs:
           repository: tbrandenburg/pi-desktop
           # Candidate bundled-resource support: pi-desktop PR #319.
           # Re-pin to the released commit before publishing this template.
-          ref: 7a9036b162416dbb9979fcd051d6542b1472a51f
+          ref: 38b59ae4a27ad08390e24bbed2ffe7146cbb0d5c
           path: upstream
           persist-credentials: false
       - uses: actions/setup-node@v7
