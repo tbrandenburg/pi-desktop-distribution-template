@@ -43,8 +43,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tbrandenburg/pi-desktop
-          # Pi Desktop v0.13.5 — immutable released commit.
-          ref: d264a45c46cbd95b731f2fde7b99ee385905044c
+          # Pi Desktop v0.13.6 — immutable released commit.
+          ref: 10f2886d4a3ec6b45eb60df43e321899c9198754
           path: upstream
           persist-credentials: false
       - uses: actions/setup-node@v7

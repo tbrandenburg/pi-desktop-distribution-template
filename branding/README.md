@@ -9,4 +9,4 @@ Set both `productName` and `extraMetadata.productName` in `electron-builder.yml`
 
 Supported desktop-owned selectors: `.pi-desktop-root`, `.pi-desktop-header`, `.pi-desktop-title`, `.pi-desktop-logo`, `.pi-desktop-sidebar`, `.pi-desktop-main`. Sidebar width defaults to 16rem and can be overridden with `--desktop-sidebar-width`. Use existing theme tokens in `:root` and `.dark`; upstream component internals are not a stable customization contract.
 
-Review trusted CSS and image assets, preserve accessible controls and contrast, and test both appearance modes. See the [Pi Desktop branding contract](https://github.com/tbrandenburg/pi-desktop/blob/v0.13.5/docs/distributions.md#build-time-branding).
+Review trusted CSS and image assets, preserve accessible controls and contrast, and test both appearance modes. See the [Pi Desktop branding contract](https://github.com/tbrandenburg/pi-desktop/blob/v0.13.6/docs/distributions.md#build-time-branding).

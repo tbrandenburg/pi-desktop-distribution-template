@@ -30,6 +30,9 @@ try {
   const home = join(root, "home");
   const appData = join(root, "app-data");
   await Promise.all([workspace, data, home, appData].map(path => mkdir(path)));
+  // Match upstream packaged acceptance: acknowledge the native security notice
+  // only in disposable CI profiles. Never seed this preference in a distribution.
+  await writeFile(join(data, "preferences.json"), JSON.stringify({ dismissSecurityNotice: true }));
   const launch = async (userData, override) => {
     const env = Object.fromEntries(["PATH", "DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"].filter(k => process.env[k]).map(k => [k, process.env[k]]));
     Object.assign(env, { HOME: home, USERPROFILE: home, APPDATA: appData, LOCALAPPDATA: appData, XDG_CONFIG_HOME: appData, PI_OFFLINE: "1" });
@@ -102,6 +105,7 @@ try {
   const override = join(root, "explicit-agent");
   const otherData = join(root, "other-user-data");
   await Promise.all([override, otherData].map(path => mkdir(path)));
+  await writeFile(join(otherData, "preferences.json"), JSON.stringify({ dismissSecurityNotice: true }));
   await writeFile(join(override, "models.json"), '{"providers":{}}');
   await writeFile(join(override, "settings.json"), '{"defaultThinkingLevel":"off"}');
   await launch(otherData, override);
