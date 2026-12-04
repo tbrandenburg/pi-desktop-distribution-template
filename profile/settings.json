@@ -1,0 +1,5 @@
+{
+  "defaultProvider": "local-ollama",
+  "defaultModel": "qwen2.5:7b",
+  "defaultThinkingLevel": "off"
+}

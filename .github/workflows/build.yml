@@ -1,0 +1,62 @@
+name: Windows distribution
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: tbrandenburg/pi-desktop
+          # Released v0.13.2, pinned to the immutable commit.
+          ref: bb3be70073da5b5e0dd90b72dc6354f937ccc06b
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: upstream/.nvmrc
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+      - run: npm ci
+        working-directory: upstream
+      - run: node scripts/prepare.mjs upstream
+      - run: npm run check
+        working-directory: upstream
+      - run: npm audit --audit-level=high --omit=dev
+        working-directory: upstream
+      - run: npm run build
+        working-directory: upstream
+      - run: npx electron-builder --win dir --x64 --publish never
+        working-directory: upstream
+      - run: node scripts/distribution-smoke.mjs
+        working-directory: upstream
+      - run: npx electron-builder --win portable --x64 --publish never
+        working-directory: upstream
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-portable
+          path: upstream/release/*portable.exe
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-portable
+          path: release
+      - run: gh release create "$GITHUB_REF_NAME" release/*.exe --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}
